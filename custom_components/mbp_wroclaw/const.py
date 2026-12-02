@@ -15,7 +15,7 @@ DOMAIN = "mbp_wroclaw"
 
 BASE_URL = "https://omnis-mbpwr.primo.exlibrisgroup.com"
 LOGIN_URL = f"{BASE_URL}/primaws/suprimaLogin?lang=pl"
-LOANS_URL = f"{BASE_URL}/primaws/rest/priv/myaccount/loans?lang=pl"
+LOANS_URL = f"{BASE_URL}/primaws/rest/priv/myaccount/loans"
 RENEW_LOAN_URL = f"{BASE_URL}/primaws/rest/priv/myaccount/renew_loans?lang=pl"
 REFERER_LOANS_URL = (
     f"{BASE_URL}/discovery/account?vid=48OMNIS_MBP:MBP&section=loans&lang=pl"

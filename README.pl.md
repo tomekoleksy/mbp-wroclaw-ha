@@ -2,44 +2,60 @@
 
 [English version (EN)](README.md)
 
-Niestandardowa integracja do Home Assistanta (w budowie, docelowo pod HACS) oraz asynchroniczny klient Pythona do sprawdzania aktywnych wypożyczeń, oddziału biblioteki, terminów zwrotu i przedłużania wypożyczeń w **Miejskiej Bibliotece Publicznej im. Tadeusza Różewicza we Wrocławiu (MBP Wrocław)** przez system **Ex Libris Primo VE** (`omnis-mbpwr.primo.exlibrisgroup.com`).
+Niestandardowa integracja do Home Assistanta (gotowa pod HACS) oraz asynchroniczny klient Pythona do sprawdzania aktywnych wypożyczeń, oddziału biblioteki, terminów zwrotu, pozycji przeterminowanych i przedłużania wypożyczeń w **Miejskiej Bibliotece Publicznej im. Tadeusza Różewicza we Wrocławiu (MBP Wrocław)** przez system **Ex Libris Primo VE** (`omnis-mbpwr.primo.exlibrisgroup.com`).
 
 ---
 
-## Status projektu
+## Instalacja w Home Assistant
 
-| Faza | Zakres | Status |
-| :--- | :--- | :--- |
-| **Faza 1** | Logowanie do Primo VE (`suprimaLogin`), cykl życia JWT, obsługa błędów | Zaimplementowano |
-| **Faza 2** | Pobieranie wypożyczeń (`myaccount/loans`), paginacja, mapowanie pól, przedłużanie (`myaccount/renew_loans`) | Zaimplementowano |
-| **Faza 3** | Integracja Home Assistant (`ConfigFlow`, wiele kont, `calendar`, `sensor`, akcja `renew_loan`) | Planowane |
-| **Faza 4** | Testy w żywym Home Assistantcie i publikacja pod HACS | Planowane |
+### Opcja A: HACS (niestandardowe repozytorium)
 
-Szczegóły techniczne znajdują się w [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+1. Otwórz **HACS → Integracje** w Home Assistantcie.
+2. W menu w prawym górnym rogu (`⋮`) wybierz **Niestandardowe repozytoria**.
+3. Dodaj URL repozytorium i wybierz kategorię **Integracja**.
+4. Zainstaluj **MBP Wrocław Library** i zrestartuj Home Assistanta.
+
+### Opcja B: Instalacja ręczna
+
+1. Skopiuj katalog `custom_components/mbp_wroclaw` do `<konfiguracja-ha>/custom_components/mbp_wroclaw`.
+2. Zrestartuj Home Assistanta.
+
+### Konfiguracja
+
+1. Przejdź do **Ustawienia → Urządzenia oraz usługi → Dodaj integrację** i wyszukaj **MBP Wrocław Library**.
+2. Podaj numer karty bibliotecznej / UrbanCard oraz hasło (możesz dodać wiele kart jako osobne wpisy — każda karta ma własną, izolowaną sesję HTTP i osobne urządzenie).
+3. Ustaw interwał odpytywania (minimum 60 minut, domyślnie 240 minut / 4 godziny) oraz opcjonalne okno godzinowe (np. `07:00–23:00`, z obsługą przejścia przez północ). Ustawienia można zmieniać później przez **Konfiguruj** (`OptionsFlow`).
 
 ---
 
-## Instalacja (HACS)
+## Wystawiane encje i akcje
 
-1. W HACS otwórz **Integracje → ⋮ → Niestandardowe repozytoria**.
-2. Dodaj adres repozytorium `https://github.com/tomekoleksy/mbp-wroclaw-ha` z kategorią **Integration** (integracja).
-3. Znajdź **MBP Wrocław Library** w HACS, pobierz ją i zrestartuj Home Assistanta.
+Każda skonfigurowana karta tworzy własne urządzenie (`Karta ***1234`) i następujące encje:
 
-## Konfiguracja
+* **`calendar`** (`loans`): całodniowe wydarzenia zwrotu w dniu `due_date` (`uid` = `loan_id`, `summary` = `Zwrot: <tytuł>`, w opisie autor, oddział i status prolongaty; pozycje przeterminowane są rozciągnięte do dzisiaj). Pełna lista wypożyczeń żyje wyłącznie w kalendarzu (bez ciężkich atrybutów listowych na sensorach).
+* **`sensor`** (`active_loans`): liczba aktywnych wypożyczeń.
+* **`sensor`** (`next_due_date`, `device_class: date`): najbliższa nadchodząca (nieprzeterminowana) data zwrotu.
+* **`sensor`** (`days_to_next_due`, jednostka `d`): liczba dni do najbliższego zwrotu (`0` = zwrot dzisiaj).
+* **`sensor`** (`overdue_loans`): liczba przeterminowanych wypożyczeń.
+* **`binary_sensor`** (`has_overdue`, `device_class: problem`): `on`, gdy przynajmniej jedna pozycja jest przeterminowana.
 
-1. Przejdź do **Ustawienia → Urządzenia i usługi → Dodaj integrację** i wyszukaj **MBP Wrocław Library**.
-2. Podaj numer karty bibliotecznej i hasło. Dane są sprawdzane logowaniem do systemu biblioteki.
-3. W kolejnym kroku ustaw:
-   * **Interwał odpytywania** — co ile minut biblioteka ma być odpytywana (minimum 60, domyślnie 240).
-   * **Ograniczenie odpytywania do przedziału godzin** (opcjonalnie) — godzina od i do, np. 07:00–23:00. Przedział może przechodzić przez północ. Po wyłączeniu biblioteka jest odpytywana całą dobę.
-4. Aby później zmienić te ustawienia, otwórz wpis integracji i wybierz **Konfiguruj**.
-5. Aby dodać kolejną kartę biblioteczną, powtórz powyższe kroki. Każda karta to osobny wpis z własnym urządzeniem i połączeniem.
+### Akcje (usługi)
+
+* **`mbp_wroclaw.renew_loan`**: przedłuża jedno wypożyczenie możliwe do prolongaty (`config_entry` + `loan_id`, czyli `uid` wydarzenia z kalendarza) i od razu odświeża dane.
+* **`mbp_wroclaw.renew_all`**: przedłuża wszystkie wypożyczenia wybranej karty oznaczone jako możliwe do przedłużenia; w razie odrzucenia pojedynczej pozycji kontynuuje pozostałe i odświeża stan, jeśli udało się przedłużyć chociaż jedną książkę.
+
+---
+
+## Bezpieczeństwo i przechowywanie haseł
+
+* Dane logowania są przechowywane w standardowym `ConfigEntry.data` Home Assistanta (`.storage/core.config_entries`), nigdy nie trafiają do logów, błędów formularza ani atrybutów encji, a w diagnostyce są maskowane przez `async_redact_data` (`username` i `password`).
+* Odrzucenie hasła przez bibliotekę powoduje podniesienie `ConfigEntryAuthFailed`, zatrzymanie odpytywania (ochrona przed blokadą konta) i uruchomienie w UI procedury ponownego logowania (`reauth`).
 
 ---
 
 ## Środowisko deweloperskie (`uv`)
 
-Projekt korzysta z menedżera [`uv`](https://docs.astral.sh/uv/).
+Projekt wymaga **Pythona 3.13+** i korzysta z menedżera [`uv`](https://docs.astral.sh/uv/).
 
 ### 1. Instalacja zależności
 
@@ -47,18 +63,12 @@ Projekt korzysta z menedżera [`uv`](https://docs.astral.sh/uv/).
 uv sync
 ```
 
-### 2. Uruchomienie testów jednostkowych
-
-Za pomocą `pytest` (po `uv sync`):
+### 2. Linter i testy
 
 ```bash
+uv run ruff check .
+uv run ruff format --check .
 uv run pytest -v
-```
-
-Lub przy użyciu wbudowanego w Pythona `unittest`:
-
-```bash
-uv run python -m unittest discover -s tests -v
 ```
 
 ### 3. Test na prawdziwym koncie MBP Wrocław
@@ -84,52 +94,42 @@ uv run python scripts/test_login.py --username "numer_karty" --renew "1036748387
 
 ---
 
-## Przegląd API i mapowania danych
-
-Asynchroniczny klient w [custom_components/mbp_wroclaw/api.py](custom_components/mbp_wroclaw/api.py) (`MbpWroclawApiClient`) realizuje:
-
-1. **Logowanie (`POST /primaws/suprimaLogin?lang=pl`)**
-   * Wysyła `multipart/form-data` (`authenticationProfile=Alma`, `institution=48OMNIS_MBP`, `view=48OMNIS_MBP:MBP`).
-   * Parsuje `jwtData` (podwójnie zacytowany string JSON), zachowuje surową wartość dla nagłówka `Authorization: Bearer ...` i dekoduje `exp` z JWT do wyprzedzającego odświeżania oraz ponowienia po `401`/`403`.
-2. **Aktywne wypożyczenia (`GET /primaws/rest/priv/myaccount/loans`)**
-   * Pobiera wszystkie strony (`showmore`) i mapuje każdą pozycję na `LoanItem`:
-     * `loan_id` (z `loanid` — jedyny zachowywany identyfikator, używany 1:1 w `renew_loans`),
-     * `title`, `author`, `volume` (`description`),
-     * `library_name` (`mainlocationname`), `library_code` (`mainlocationcode`), `sub_location`,
-     * `due_date` (`YYYYMMDD` w strefie `Europe/Warsaw`, sama data), `days_remaining`, `is_overdue`, `loan_date`,
-     * `renewable` (`renew == "Y"`), `max_renew_date`, `loan_period`, `loan_status`, `alerts`.
-3. **Przedłużenie wypożyczenia (`POST /primaws/rest/priv/myaccount/renew_loans?lang=pl`)**
-   * Wysyła `{"id": "<loan_id>"}` i zgłasza `RenewLoanError`, jeśli serwer odrzuci przedłużenie.
-
----
-
-## Planowana integracja Home Assistant (Faza 3)
-
-* **Konfiguracja przez UI (`ConfigFlow`) i wiele kont:** możliwość dodania kilku kart bibliotecznych jako osobnych wpisów z izolowanym koordynatorem i urządzeniem.
-* **Encje dla każdego konta:**
-  * `calendar.<konto>_returns` — kalendarz całodniowych wydarzeń z tytułem książki i oddziałem w dniu zwrotu.
-  * `sensor.<konto>_loans` — liczba aktualnych wypożyczeń w stanie sensora oraz posortowana lista `loans` (z oddziałem, datą zwrotu, pozostałymi dniami i możliwością przedłużenia) w `extra_state_attributes`.
-  * `sensor.<konto>_earliest_due_date` (`device_class: date`) — najszybsza data zwrotu.
-* **Akcja:** `mbp_wroclaw.renew_loan` przyjmująca `loan_id` (i opcjonalnie `config_entry_id`) do przedłużenia wypożyczenia oraz odświeżenia danych.
-* **Bezpieczeństwo hasła:** dane logowania są przechowywane standardowo w `ConfigEntry.data`, maskowane w diagnostyce (`async_redact_data`), nigdy nie trafiają do logów ani atrybutów encji, a błędne hasło uruchamia `ConfigEntryAuthFailed` (przepływ `reauth`), wstrzymując dalsze próby logowania.
-
----
-
 ## Struktura repozytorium
 
 ```text
 .
 ├── pyproject.toml
+├── hacs.json
 ├── README.md
 ├── README.pl.md
 ├── IMPLEMENTATION_PLAN.md
+├── HA_COMPLIANCE_PLAN.md
+├── .github/workflows/
+│   ├── ci.yml
+│   └── validate.yml
 ├── custom_components/
 │   └── mbp_wroclaw/
 │       ├── __init__.py
 │       ├── api.py
-│       └── const.py
+│       ├── binary_sensor.py
+│       ├── calendar.py
+│       ├── config_flow.py
+│       ├── const.py
+│       ├── coordinator.py
+│       ├── diagnostics.py
+│       ├── entity.py
+│       ├── exceptions.py
+│       ├── jwt_utils.py
+│       ├── manifest.json
+│       ├── models.py
+│       ├── parsing.py
+│       ├── sensor.py
+│       ├── services.py
+│       ├── services.yaml
+│       ├── strings.json
+│       ├── brand/
+│       └── translations/
 ├── scripts/
 │   └── test_login.py
 └── tests/
-    └── test_api.py
 ```

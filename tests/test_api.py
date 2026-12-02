@@ -333,6 +333,8 @@ class ApiClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([loan.loan_id for loan in loans], ["10367483870007662", "200"])
         self.assertEqual(session.calls[0]["url"], LOGIN_URL)
         self.assertEqual(session.calls[1]["url"], LOANS_URL)
+        self.assertNotIn("?", LOANS_URL)
+        self.assertEqual(session.calls[1]["params"]["lang"], "pl")
         self.assertEqual(session.calls[1]["params"]["offset"], 1)
         self.assertEqual(session.calls[2]["params"]["offset"], 2)
         self.assertEqual(

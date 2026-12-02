@@ -122,6 +122,7 @@ async def _async_handle_renew_all(call: ServiceCall) -> None:
 
     renewed = 0
     failed = 0
+    auth_failed = False
     try:
         for loan_id in targets:
             try:
@@ -132,9 +133,10 @@ async def _async_handle_renew_all(call: ServiceCall) -> None:
             else:
                 renewed += 1
     except InvalidAuthError as err:
+        auth_failed = True
         raise _invalid_auth_error(hass, entry) from err
     finally:
-        if renewed:
+        if renewed and not auth_failed:
             await coordinator.async_force_refresh()
 
     _LOGGER.debug("renew_all finished: renewed=%d failed=%d", renewed, failed)

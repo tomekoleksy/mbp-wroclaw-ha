@@ -1,6 +1,6 @@
 [project]
 name = "mbp-wroclaw-ha"
-version = "0.1.0"
+version = "0.1.1"
 description = "Home Assistant custom integration and Ex Libris Primo VE API client for Wroclaw Public Library (MBP Wroclaw)."
 readme = "README.md"
 requires-python = ">=3.13"

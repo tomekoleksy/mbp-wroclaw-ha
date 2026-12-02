@@ -358,6 +358,34 @@ async def test_renew_all_invalid_auth_stops_and_starts_reauth(
     assert len(_reauth_flows(hass)) == 1
 
 
+async def test_renew_all_invalid_auth_after_success_skips_refresh(
+    hass: HomeAssistant, setup_card, loan_factory, mock_api_client: MagicMock
+) -> None:
+    """If auth fails mid-batch after a prior renewal, skip refresh and start reauth."""
+    entry = await setup_card(
+        [
+            loan_factory("1001", due_offset_days=2),
+            loan_factory("1002", due_offset_days=3),
+        ]
+    )
+    calls_before = mock_api_client.async_get_loans.call_count
+
+    async def _renew(loan_id: str) -> dict:
+        if loan_id == "1002":
+            raise InvalidAuthError("rejected")
+        return {}
+
+    mock_api_client.async_renew_loan.side_effect = _renew
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await _renew_all(hass, entry)
+
+    assert type(exc_info.value) is HomeAssistantError
+    assert exc_info.value.translation_key == "invalid_auth"
+    assert mock_api_client.async_get_loans.call_count == calls_before
+    assert len(_reauth_flows(hass)) == 1
+
+
 async def test_services_registered_once_by_integration_setup(
     hass: HomeAssistant, setup_card
 ) -> None:

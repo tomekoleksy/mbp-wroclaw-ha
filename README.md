@@ -2,44 +2,60 @@
 
 [Polska wersja (PL)](README.pl.md)
 
-Home Assistant custom integration (HACS-compatible, in progress) and async Python client for checking active book loans, branch locations, due dates, and renewing loans at the **Tadeusz Różewicz Municipal Public Library in Wrocław (MBP Wrocław)** via **Ex Libris Primo VE** (`omnis-mbpwr.primo.exlibrisgroup.com`).
+Home Assistant custom integration (HACS-compatible) and async Python client for monitoring active book loans, branch locations, return dates, overdue items, and renewing loans at the **Tadeusz Różewicz Municipal Public Library in Wrocław (MBP Wrocław)** via **Ex Libris Primo VE** (`omnis-mbpwr.primo.exlibrisgroup.com`).
 
 ---
 
-## Project Status
+## Installation in Home Assistant
 
-| Phase | Scope | Status |
-| :--- | :--- | :--- |
-| **Phase 1** | Primo VE authentication (`suprimaLogin`), JWT lifecycle, error handling | Implemented |
-| **Phase 2** | Active loans retrieval (`myaccount/loans`), pagination, field mapping, loan renewal (`myaccount/renew_loans`) | Implemented |
-| **Phase 3** | Home Assistant integration (`ConfigFlow`, multi-account, `calendar`, `sensor`, `renew_loan` action) | Planned |
-| **Phase 4** | Live HA verification & HACS packaging | Planned |
+### Option A: HACS (Custom Repository)
 
-See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the full technical design.
+1. Open **HACS → Integrations** in Home Assistant.
+2. Open the top-right menu (`⋮`) → **Custom repositories**.
+3. Add the repository URL and select category **Integration**.
+4. Install **MBP Wrocław Library** and restart Home Assistant.
 
----
+### Option B: Manual Installation
 
-## Installation (HACS)
+1. Copy `custom_components/mbp_wroclaw` into `<your-ha-config>/custom_components/mbp_wroclaw`.
+2. Restart Home Assistant.
 
-1. In HACS, open **Integrations → ⋮ → Custom repositories**.
-2. Add the repository URL `https://github.com/tomekoleksy/mbp-wroclaw-ha` with category **Integration**.
-3. Find **MBP Wrocław Library** in HACS, download it, and restart Home Assistant.
-
-## Configuration
+### Configuration
 
 1. Go to **Settings → Devices & services → Add integration** and search for **MBP Wrocław Library**.
-2. Enter your library card number and password. The credentials are verified with a login to the library system.
-3. On the next step, set:
-   * **Polling interval** — how often the library is queried, in minutes (minimum 60, default 240).
-   * **Limit polling to a time window** (optional) — start and end time, e.g. 07:00–23:00. The window may cross midnight. If disabled, the library is queried around the clock.
-4. To change these settings later, open the integration entry and select **Configure**.
-5. To add another library card, repeat the steps above. Each card is a separate entry with its own device and connection.
+2. Enter your library card / UrbanCard number and password (multi-card setups are supported by adding multiple entries; each card gets its own isolated HTTP session and device).
+3. Configure polling settings (minimum interval 60 minutes, default 240 minutes / 4 hours, plus an optional active time window such as `07:00–23:00` that also supports overnight windows). Settings can be changed later via **Configure** (`OptionsFlow`).
+
+---
+
+## Exposed Entities & Actions
+
+Each configured card exposes its own device (`Karta ***1234`) and entities:
+
+* **`calendar`** (`loans`): all-day return events on each item's `due_date` (`uid` = `loan_id`, `summary` = `Zwrot: <title>`, description with author, branch, and renewal status; overdue loans remain stretched through today).
+* **`sensor`** (`active_loans`): total number of active loans (the loan list lives exclusively in the calendar entity, avoiding Home Assistant state/attribute size limits).
+* **`sensor`** (`next_due_date`, `device_class: date`): earliest upcoming (non-overdue) return date.
+* **`sensor`** (`days_to_next_due`, unit `d`): days remaining until `next_due_date` (`0` = due today).
+* **`sensor`** (`overdue_loans`): number of overdue loans.
+* **`binary_sensor`** (`has_overdue`, `device_class: problem`): `on` when at least one loan is overdue.
+
+### Service Actions
+
+* **`mbp_wroclaw.renew_loan`**: renews one renewable loan (`config_entry` + `loan_id`, matching the `uid` of the calendar event) and immediately forces a refresh.
+* **`mbp_wroclaw.renew_all`**: renews all renewable loans of the selected `config_entry`, continuing across per-item failures and forcing a refresh if at least one loan was renewed.
+
+---
+
+## Security & Password Storage
+
+* Credentials are stored in Home Assistant's standard `ConfigEntry.data` (`.storage/core.config_entries`), never logged, never placed in form errors/placeholders/attributes, and redacted in diagnostics (`async_redact_data` on `username` and `password`).
+* Rejected credentials raise `ConfigEntryAuthFailed`, halting polling to avoid account lockouts and triggering Home Assistant's UI re-authentication flow.
 
 ---
 
 ## Development Setup (`uv`)
 
-This project is managed with [`uv`](https://docs.astral.sh/uv/).
+This project targets **Python 3.13+** and is managed with [`uv`](https://docs.astral.sh/uv/).
 
 ### 1. Install dependencies
 
@@ -47,18 +63,12 @@ This project is managed with [`uv`](https://docs.astral.sh/uv/).
 uv sync
 ```
 
-### 2. Run unit tests
-
-With `pytest` (installed via `uv sync`):
+### 2. Run linter & tests
 
 ```bash
+uv run ruff check .
+uv run ruff format --check .
 uv run pytest -v
-```
-
-Or using the standard library `unittest` runner (also works offline without `pytest`):
-
-```bash
-uv run python -m unittest discover -s tests -v
 ```
 
 ### 3. Test against a live MBP Wrocław account
@@ -84,52 +94,42 @@ uv run python scripts/test_login.py --username "your_card_number" --renew "10367
 
 ---
 
-## API Overview & Data Mapping
-
-The async client in [custom_components/mbp_wroclaw/api.py](custom_components/mbp_wroclaw/api.py) (`MbpWroclawApiClient`) handles:
-
-1. **Authentication (`POST /primaws/suprimaLogin?lang=pl`)**
-   * Sends `multipart/form-data` (`authenticationProfile=Alma`, `institution=48OMNIS_MBP`, `view=48OMNIS_MBP:MBP`).
-   * Parses `jwtData` (double-quoted JSON string), preserves the raw token format for `Authorization: Bearer ...`, and decodes the JWT `exp` claim for preemptive re-authentication and reactive retry on `401`/`403`.
-2. **Active Loans (`GET /primaws/rest/priv/myaccount/loans`)**
-   * Fetches all active loans across pages (`showmore`) and maps each record into a `LoanItem`:
-     * `loan_id` (from `loanid` — the sole retained identifier, mapped 1:1 to `renew_loans`),
-     * `title`, `author`, `volume` (`description`),
-     * `library_name` (`mainlocationname`), `library_code` (`mainlocationcode`), `sub_location`,
-     * `due_date` (`YYYYMMDD` in `Europe/Warsaw`, date-only), `days_remaining`, `is_overdue`, `loan_date`,
-     * `renewable` (`renew == "Y"`), `max_renew_date`, `loan_period`, `loan_status`, `alerts`.
-3. **Loan Renewal (`POST /primaws/rest/priv/myaccount/renew_loans?lang=pl`)**
-   * Sends `{"id": "<loan_id>"}` and raises `RenewLoanError` if the library server rejects the renewal.
-
----
-
-## Planned Home Assistant Integration (Phase 3)
-
-* **UI Configuration (`ConfigFlow`) & Multi-Account Support:** Add one or more library cards from the Home Assistant UI, each with an isolated coordinator and device.
-* **Entities per account:**
-  * `calendar.<account>_returns` — all-day calendar events on each item's `due_date` with title and branch.
-  * `sensor.<account>_loans` — active loan count as state, with the sorted `loans` list (including branch, due date, days remaining, and renewal eligibility) in `extra_state_attributes`.
-  * `sensor.<account>_earliest_due_date` (`device_class: date`) — soonest return due date.
-* **Action:** `mbp_wroclaw.renew_loan` accepting `loan_id` (and optional `config_entry_id`) to renew a loan and refresh entity state.
-* **Credential Security:** Credentials are stored in `ConfigEntry.data`, redacted in diagnostics (`async_redact_data`), never logged or exposed in attributes, and invalid credentials trigger `ConfigEntryAuthFailed` (`reauth` flow) to prevent repeated failed logins.
-
----
-
 ## Repository Structure
 
 ```text
 .
 ├── pyproject.toml
+├── hacs.json
 ├── README.md
 ├── README.pl.md
 ├── IMPLEMENTATION_PLAN.md
+├── HA_COMPLIANCE_PLAN.md
+├── .github/workflows/
+│   ├── ci.yml
+│   └── validate.yml
 ├── custom_components/
 │   └── mbp_wroclaw/
 │       ├── __init__.py
 │       ├── api.py
-│       └── const.py
+│       ├── binary_sensor.py
+│       ├── calendar.py
+│       ├── config_flow.py
+│       ├── const.py
+│       ├── coordinator.py
+│       ├── diagnostics.py
+│       ├── entity.py
+│       ├── exceptions.py
+│       ├── jwt_utils.py
+│       ├── manifest.json
+│       ├── models.py
+│       ├── parsing.py
+│       ├── sensor.py
+│       ├── services.py
+│       ├── services.yaml
+│       ├── strings.json
+│       ├── brand/
+│       └── translations/
 ├── scripts/
 │   └── test_login.py
 └── tests/
-    └── test_api.py
 ```
