@@ -1,0 +1,26 @@
+[project]
+name = "mbp-wroclaw-ha"
+version = "0.1.0"
+description = "Home Assistant custom integration and Ex Libris Primo VE API client for Wroclaw Public Library (MBP Wroclaw)."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "aiohttp>=3.9.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "homeassistant",
+    "pytest-homeassistant-custom-component",
+    "pytest-asyncio",
+    "ruff",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"

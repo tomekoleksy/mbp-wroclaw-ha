@@ -1,0 +1,34 @@
+renew_loan:
+  name: Renew loan
+  description: >-
+    Renews one active loan of a library card. The library only allows renewing
+    loans marked as renewable; other loans are rejected.
+  fields:
+    config_entry:
+      name: Library card
+      description: Library card (config entry) that owns the loan. Choose the card when several are set up.
+      required: true
+      selector:
+        config_entry:
+          integration: mbp_wroclaw
+    loan_id:
+      name: Loan ID
+      description: Identifier of the loan (loan_id), the uid of the matching event in the library loans calendar.
+      required: true
+      example: "10367483870007662"
+      selector:
+        text:
+
+renew_all:
+  name: Renew all loans
+  description: >-
+    Renews every renewable active loan of a library card. Loans that the
+    library rejects are skipped and reported as an error at the end.
+  fields:
+    config_entry:
+      name: Library card
+      description: Library card (config entry) whose loans should be renewed.
+      required: true
+      selector:
+        config_entry:
+          integration: mbp_wroclaw

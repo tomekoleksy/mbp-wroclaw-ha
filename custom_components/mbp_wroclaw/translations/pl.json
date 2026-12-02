@@ -1,0 +1,142 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Karta biblioteczna MBP Wrocław",
+        "description": "Podaj numer karty bibliotecznej i hasło do konta czytelnika.",
+        "data": {
+          "username": "Numer karty bibliotecznej",
+          "password": "Hasło"
+        }
+      },
+      "settings": {
+        "title": "Ustawienia odpytywania",
+        "description": "Jak często sprawdzać konto w bibliotece i czy ograniczyć sprawdzanie do przedziału godzin.",
+        "data": {
+          "scan_interval_minutes": "Interwał odpytywania (minuty, min. 60)",
+          "window_enabled": "Ogranicz do przedziału godzin",
+          "window_start": "Początek przedziału",
+          "window_end": "Koniec przedziału"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Ponowne logowanie",
+        "description": "Biblioteka odrzuciła zapisane hasło. Podaj aktualne hasło do tej karty bibliotecznej.",
+        "data": {
+          "password": "Hasło"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nie udało się połączyć z biblioteką. Spróbuj ponownie później.",
+      "invalid_auth": "Nieprawidłowy numer karty lub hasło.",
+      "unknown": "Nieoczekiwany błąd. Szczegóły znajdziesz w dzienniku Home Assistant.",
+      "interval_too_short": "Interwał odpytywania musi wynosić co najmniej 60 minut.",
+      "window_invalid": "Początek i koniec przedziału nie mogą być takie same."
+    },
+    "abort": {
+      "already_configured": "Ta karta biblioteczna jest już skonfigurowana.",
+      "already_in_progress": "Konfiguracja tej karty bibliotecznej jest już w toku.",
+      "reauth_successful": "Ponowne logowanie zakończyło się sukcesem."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ustawienia odpytywania",
+        "description": "Jak często sprawdzać konto w bibliotece i czy ograniczyć sprawdzanie do przedziału godzin.",
+        "data": {
+          "scan_interval_minutes": "Interwał odpytywania (minuty, min. 60)",
+          "window_enabled": "Ogranicz do przedziału godzin",
+          "window_start": "Początek przedziału",
+          "window_end": "Koniec przedziału"
+        }
+      }
+    },
+    "error": {
+      "interval_too_short": "Interwał odpytywania musi wynosić co najmniej 60 minut.",
+      "window_invalid": "Początek i koniec przedziału nie mogą być takie same."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "active_loans": {
+        "name": "Aktywne wypożyczenia"
+      },
+      "next_due_date": {
+        "name": "Najbliższy termin zwrotu"
+      },
+      "days_to_next_due": {
+        "name": "Dni do najbliższego zwrotu"
+      },
+      "overdue_loans": {
+        "name": "Przeterminowane wypożyczenia"
+      }
+    },
+    "binary_sensor": {
+      "has_overdue": {
+        "name": "Są przeterminowane wypożyczenia"
+      }
+    },
+    "calendar": {
+      "loans": {
+        "name": "Wypożyczenia"
+      }
+    }
+  },
+  "services": {
+    "renew_loan": {
+      "name": "Przedłuż wypożyczenie",
+      "description": "Przedłuża jedno aktywne wypożyczenie karty bibliotecznej. Biblioteka pozwala przedłużać tylko wypożyczenia oznaczone jako możliwe do przedłużenia; pozostałe są odrzucane.",
+      "fields": {
+        "config_entry": {
+          "name": "Karta biblioteczna",
+          "description": "Karta biblioteczna (wpis konfiguracji), do której należy wypożyczenie. Potrzebne tylko wtedy, gdy skonfigurowano kilka kart."
+        },
+        "loan_id": {
+          "name": "ID wypożyczenia",
+          "description": "Identyfikator wypożyczenia, wartość loan_id z atrybutu loans czujnika wypożyczeń."
+        }
+      }
+    },
+    "renew_all": {
+      "name": "Przedłuż wszystkie wypożyczenia",
+      "description": "Przedłuża wszystkie aktywne wypożyczenia karty bibliotecznej, które można przedłużyć. Wypożyczenia odrzucone przez bibliotekę są pomijane i zgłaszane jako błąd na końcu.",
+      "fields": {
+        "config_entry": {
+          "name": "Karta biblioteczna",
+          "description": "Karta biblioteczna (wpis konfiguracji), której wypożyczenia mają zostać przedłużone."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "entry_not_found": {
+      "message": "Wybrana karta biblioteczna nie istnieje."
+    },
+    "entry_not_loaded": {
+      "message": "Wybrana karta biblioteczna nie jest załadowana. Sprawdź integrację w ustawieniach."
+    },
+    "invalid_auth": {
+      "message": "Biblioteka odrzuciła dane logowania. Rozpoczęto ponowne logowanie."
+    },
+    "invalid_loan_id": {
+      "message": "Identyfikator wypożyczenia nie może być pusty."
+    },
+    "loan_not_found": {
+      "message": "Nie znaleziono wypożyczenia o tym identyfikatorze na aktualnej liście wypożyczeń."
+    },
+    "loan_not_renewable": {
+      "message": "Tego wypożyczenia nie można przedłużyć, ponieważ biblioteka nie oznacza go jako możliwego do przedłużenia."
+    },
+    "no_renewable_loans": {
+      "message": "Brak wypożyczeń, które można przedłużyć."
+    },
+    "renew_failed": {
+      "message": "Biblioteka nie mogła przedłużyć wypożyczenia. Spróbuj ponownie później."
+    },
+    "renew_all_failed": {
+      "message": "Nie udało się przedłużyć {failed} z {total} wypożyczeń."
+    }
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "MBP Wroclaw library card",
+        "description": "Enter your library card number and the password for your library account.",
+        "data": {
+          "username": "Library card number",
+          "password": "Password"
+        }
+      },
+      "settings": {
+        "title": "Polling settings",
+        "description": "How often to check the library account and whether to limit checks to a time window.",
+        "data": {
+          "scan_interval_minutes": "Polling interval (minutes, min. 60)",
+          "window_enabled": "Limit to a time window",
+          "window_start": "Window start",
+          "window_end": "Window end"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate",
+        "description": "The library rejected the saved password. Enter the current password for this library card.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the library website. Try again later.",
+      "invalid_auth": "Invalid library card number or password.",
+      "unknown": "Unexpected error. See the Home Assistant log for details.",
+      "interval_too_short": "The polling interval must be at least 60 minutes.",
+      "window_invalid": "Window start and end must be different times."
+    },
+    "abort": {
+      "already_configured": "This library card is already configured.",
+      "already_in_progress": "Setup for this library card is already in progress.",
+      "reauth_successful": "Re-authentication was successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling settings",
+        "description": "How often to check the library account and whether to limit checks to a time window.",
+        "data": {
+          "scan_interval_minutes": "Polling interval (minutes, min. 60)",
+          "window_enabled": "Limit to a time window",
+          "window_start": "Window start",
+          "window_end": "Window end"
+        }
+      }
+    },
+    "error": {
+      "interval_too_short": "The polling interval must be at least 60 minutes.",
+      "window_invalid": "Window start and end must be different times."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "active_loans": {
+        "name": "Active loans"
+      },
+      "next_due_date": {
+        "name": "Next return date"
+      },
+      "days_to_next_due": {
+        "name": "Days to next return"
+      },
+      "overdue_loans": {
+        "name": "Overdue loans"
+      }
+    },
+    "binary_sensor": {
+      "has_overdue": {
+        "name": "Has overdue loans"
+      }
+    },
+    "calendar": {
+      "loans": {
+        "name": "Loans"
+      }
+    }
+  },
+  "services": {
+    "renew_loan": {
+      "name": "Renew loan",
+      "description": "Renews one active loan of a library card. The library only allows renewing loans marked as renewable; other loans are rejected.",
+      "fields": {
+        "config_entry": {
+          "name": "Library card",
+          "description": "Library card (config entry) that owns the loan. Needed only when several cards are set up."
+        },
+        "loan_id": {
+          "name": "Loan ID",
+          "description": "Identifier of the loan, the loan_id value from the loans attribute of the loans sensor."
+        }
+      }
+    },
+    "renew_all": {
+      "name": "Renew all loans",
+      "description": "Renews every renewable active loan of a library card. Loans that the library rejects are skipped and reported as an error at the end.",
+      "fields": {
+        "config_entry": {
+          "name": "Library card",
+          "description": "Library card (config entry) whose loans should be renewed."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "entry_not_found": {
+      "message": "The selected library card does not exist."
+    },
+    "entry_not_loaded": {
+      "message": "The selected library card is not loaded. Check the integration in Settings."
+    },
+    "invalid_auth": {
+      "message": "The library rejected the credentials. Re-authentication has been started."
+    },
+    "invalid_loan_id": {
+      "message": "The loan ID cannot be empty."
+    },
+    "loan_not_found": {
+      "message": "No loan with this ID was found in the current loans list."
+    },
+    "loan_not_renewable": {
+      "message": "This loan cannot be renewed because the library does not mark it as renewable."
+    },
+    "no_renewable_loans": {
+      "message": "There are no loans that can be renewed."
+    },
+    "renew_failed": {
+      "message": "The library could not renew the loan. Try again later."
+    },
+    "renew_all_failed": {
+      "message": "{failed} of {total} loans could not be renewed."
+    }
+  }
+}
