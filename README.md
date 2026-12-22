@@ -41,7 +41,8 @@ Each configured card exposes its own device (`Karta ***1234`) and entities:
 
 ### Service Actions
 
-* **`mbp_wroclaw.renew_loan`**: renews one renewable loan (`config_entry` + `loan_id`, matching the `uid` of the calendar event) and immediately forces a refresh.
+* **`mbp_wroclaw.renew_loan`**: renews one renewable loan (`config_entry` + `loan_id`, as returned by `get_loans`) and immediately forces a refresh.
+* **`mbp_wroclaw.get_loans`**: returns the active loans of the selected `config_entry` as response data (`loans`: list with `loan_id`, `title`, `due_date`, `days_remaining`, `is_overdue`, `renewable`, `max_renew_date` — the last day a renewal is possible — and more). Served from the last refresh, no extra library request. Call it with `response_variable` in a script/automation.
 * **`mbp_wroclaw.renew_all`**: renews all renewable loans of the selected `config_entry`, continuing across per-item failures and forcing a refresh if at least one loan was renewed.
 
 ---

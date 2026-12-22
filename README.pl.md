@@ -41,7 +41,8 @@ Każda skonfigurowana karta tworzy własne urządzenie (`Karta ***1234`) i nast�
 
 ### Akcje (usługi)
 
-* **`mbp_wroclaw.renew_loan`**: przedłuża jedno wypożyczenie możliwe do prolongaty (`config_entry` + `loan_id`, czyli `uid` wydarzenia z kalendarza) i od razu odświeża dane.
+* **`mbp_wroclaw.renew_loan`**: przedłuża jedno wypożyczenie możliwe do prolongaty (`config_entry` + `loan_id`, zwracany przez `get_loans`) i od razu odświeża dane.
+* **`mbp_wroclaw.get_loans`**: zwraca aktywne wypożyczenia wybranej karty jako dane odpowiedzi (`loans`: lista z `loan_id`, `title`, `due_date`, `days_remaining`, `is_overdue`, `renewable` — czy można przedłużyć — oraz `max_renew_date` — do kiedy można przedłużać — i innymi polami). Dane z ostatniego odświeżenia, bez dodatkowego zapytania do biblioteki. W skrypcie/automatyzacji użyj `response_variable`.
 * **`mbp_wroclaw.renew_all`**: przedłuża wszystkie wypożyczenia wybranej karty oznaczone jako możliwe do przedłużenia; w razie odrzucenia pojedynczej pozycji kontynuuje pozostałe i odświeża stan, jeśli udało się przedłużyć chociaż jedną książkę.
 
 ---

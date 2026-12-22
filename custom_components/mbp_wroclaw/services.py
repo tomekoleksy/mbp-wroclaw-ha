@@ -6,11 +6,22 @@ import logging
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+)
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
-from .const import ATTR_LOAN_ID, DOMAIN, SERVICE_RENEW_ALL, SERVICE_RENEW_LOAN
+from .const import (
+    ATTR_LOAN_ID,
+    DOMAIN,
+    SERVICE_GET_LOANS,
+    SERVICE_RENEW_ALL,
+    SERVICE_RENEW_LOAN,
+)
 from .coordinator import MbpWroclawConfigEntry
 from .exceptions import (
     CannotConnectError,
@@ -18,6 +29,7 @@ from .exceptions import (
     InvalidResponseError,
     RenewLoanError,
 )
+from .parsing import today_warsaw
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,6 +51,7 @@ RENEW_ALL_SCHEMA = vol.Schema(
         vol.Required(ATTR_CONFIG_ENTRY): cv.string,
     }
 )
+GET_LOANS_SCHEMA = RENEW_ALL_SCHEMA
 
 
 def _get_loaded_entry(hass: HomeAssistant, entry_id: str) -> MbpWroclawConfigEntry:
@@ -151,6 +164,20 @@ async def _async_handle_renew_all(call: ServiceCall) -> None:
         )
 
 
+async def _async_handle_get_loans(call: ServiceCall) -> ServiceResponse:
+    """Return the card's current loans (from the last refresh, no API call)."""
+    entry = _get_loaded_entry(call.hass, call.data[ATTR_CONFIG_ENTRY])
+    today = today_warsaw()
+    loans = []
+    for loan in sorted(entry.runtime_data.loans, key=lambda item: item.due_date):
+        data = loan.to_dict()
+        # The stored values were computed at fetch time; judge them against today.
+        data["days_remaining"] = (loan.due_date - today).days
+        data["is_overdue"] = loan.is_overdue or loan.due_date < today
+        loans.append(data)
+    return {"loans": loans}
+
+
 async def async_setup_services(hass: HomeAssistant) -> None:
     """Register integration services (once, from async_setup)."""
     hass.services.async_register(
@@ -164,4 +191,11 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_RENEW_ALL,
         _async_handle_renew_all,
         schema=RENEW_ALL_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_LOANS,
+        _async_handle_get_loans,
+        schema=GET_LOANS_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )

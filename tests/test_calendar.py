@@ -106,6 +106,7 @@ async def test_one_all_day_event_per_loan(
         f"Prolongować najpóźniej do: {_fmt(due + timedelta(days=30))}"
         in event.description
     )
+    assert "ID wypożyczenia: 1001" in event.description
 
 
 async def test_each_loan_gets_its_own_event(

@@ -50,6 +50,8 @@ def _loan_event(loan: LoanItem, today: date) -> CalendarEvent:
     )
     if loan.max_renew_date:
         lines.append(f"Prolongować najpóźniej do: {_fmt(loan.max_renew_date)}")
+    # calendar.get_events does not return the uid, so expose the id here too.
+    lines.append(f"ID wypożyczenia: {loan.loan_id}")
     return CalendarEvent(
         uid=loan.loan_id,
         summary=f"Zwrot: {loan.title}",

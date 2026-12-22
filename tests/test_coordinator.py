@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from unittest.mock import MagicMock
@@ -28,7 +29,6 @@ from custom_components.mbp_wroclaw.exceptions import (
     InvalidAuthError,
     InvalidResponseError,
 )
-from custom_components.mbp_wroclaw.parsing import today_warsaw
 
 # Fixed calendar day (December = CET, UTC+1). Times below are Warsaw local time.
 TEST_DAY = date(2026, 12, 2)
@@ -405,11 +405,15 @@ async def _loaded_coordinator(
     freezer,
     entry: ConfigEntry,
     client: MagicMock,
-    loans: list,
+    make_loans: Callable[[], list],
 ) -> MbpWroclawCoordinator:
-    """Return a coordinator that has already loaded `loans` at 10:00 Warsaw time."""
+    """Return a coordinator that has already loaded loans at 10:00 Warsaw time.
+
+    Loans are built by `make_loans` only after the clock is frozen, so their
+    due dates are relative to TEST_DAY and not to the real current date.
+    """
     freezer.move_to(_warsaw(10, 0))
-    client.async_get_loans.return_value = loans
+    client.async_get_loans.return_value = make_loans()
     coordinator = await _build(hass, entry, client)
     await coordinator.async_refresh()
     assert coordinator.last_update_success
@@ -431,7 +435,7 @@ async def test_derived_values_mixed_loans(
         freezer,
         mock_entry,
         mock_api_client,
-        [
+        lambda: [
             loan_factory("1", due_offset_days=-3),
             loan_factory("2", due_offset_days=5),
             loan_factory("3", due_offset_days=9),
@@ -460,11 +464,14 @@ async def test_due_today_is_next_due_with_zero_days(
         freezer,
         mock_entry,
         mock_api_client,
-        [loan_factory("1", due_offset_days=0), loan_factory("2", due_offset_days=4)],
+        lambda: [
+            loan_factory("1", due_offset_days=0),
+            loan_factory("2", due_offset_days=4),
+        ],
     )
 
     assert coordinator.has_overdue is False
-    assert coordinator.next_due_date == today_warsaw()
+    assert coordinator.next_due_date == TEST_DAY
     assert coordinator.days_to_next_due == 0
 
 
@@ -483,7 +490,10 @@ async def test_only_overdue_loans_have_no_next_due(
         freezer,
         mock_entry,
         mock_api_client,
-        [loan_factory("1", due_offset_days=-1), loan_factory("2", due_offset_days=-7)],
+        lambda: [
+            loan_factory("1", due_offset_days=-1),
+            loan_factory("2", due_offset_days=-7),
+        ],
     )
 
     assert coordinator.active_loan_count == 2
@@ -503,7 +513,7 @@ async def test_no_loans_derived_values(
 ) -> None:
     """An empty account yields zero counts and no dates."""
     coordinator = await _loaded_coordinator(
-        hass, freezer, mock_entry, mock_api_client, []
+        hass, freezer, mock_entry, mock_api_client, list
     )
 
     assert coordinator.active_loan_count == 0

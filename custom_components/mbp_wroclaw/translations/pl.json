@@ -95,7 +95,7 @@
         },
         "loan_id": {
           "name": "ID wypożyczenia",
-          "description": "Identyfikator wypożyczenia, wartość loan_id z atrybutu loans czujnika wypożyczeń."
+          "description": "Identyfikator wypożyczenia (loan_id), zwracany przez akcję get_loans."
         }
       }
     },
@@ -106,6 +106,16 @@
         "config_entry": {
           "name": "Karta biblioteczna",
           "description": "Karta biblioteczna (wpis konfiguracji), której wypożyczenia mają zostać przedłużone."
+        }
+      }
+    },
+    "get_loans": {
+      "name": "Pobierz wypożyczenia",
+      "description": "Zwraca aktywne wypożyczenia karty bibliotecznej jako dane odpowiedzi: loan_id, tytuł, termin zwrotu, informację, czy można przedłużyć, oraz datę, do której można przedłużać. Korzysta z danych z ostatniego odświeżenia i nie łączy się z biblioteką.",
+      "fields": {
+        "config_entry": {
+          "name": "Karta biblioteczna",
+          "description": "Karta biblioteczna (wpis konfiguracji), której wypożyczenia mają zostać zwrócone."
         }
       }
     }

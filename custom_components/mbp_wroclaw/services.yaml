@@ -13,7 +13,7 @@ renew_loan:
           integration: mbp_wroclaw
     loan_id:
       name: Loan ID
-      description: Identifier of the loan (loan_id), the uid of the matching event in the library loans calendar.
+      description: Identifier of the loan (loan_id), as returned by the get_loans action.
       required: true
       example: "10367483870007662"
       selector:
@@ -28,6 +28,21 @@ renew_all:
     config_entry:
       name: Library card
       description: Library card (config entry) whose loans should be renewed.
+      required: true
+      selector:
+        config_entry:
+          integration: mbp_wroclaw
+
+get_loans:
+  name: Get loans
+  description: >-
+    Returns the active loans of a library card as response data: loan_id,
+    title, due date, whether the loan can be renewed and the latest renewal
+    date. Uses the data from the last refresh and does not contact the library.
+  fields:
+    config_entry:
+      name: Library card
+      description: Library card (config entry) whose loans should be returned.
       required: true
       selector:
         config_entry:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Awaitable, Callable
+from dataclasses import replace
 from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -394,3 +395,80 @@ async def test_services_registered_once_by_integration_setup(
 
     assert hass.services.has_service(DOMAIN, "renew_loan")
     assert hass.services.has_service(DOMAIN, "renew_all")
+    assert hass.services.has_service(DOMAIN, "get_loans")
+
+
+# ---------------------------------------------------------------------------
+# get_loans
+# ---------------------------------------------------------------------------
+
+
+async def _get_loans(hass: HomeAssistant, entry_id: str) -> dict:
+    return await hass.services.async_call(
+        DOMAIN,
+        "get_loans",
+        {"config_entry": entry_id},
+        blocking=True,
+        return_response=True,
+    )
+
+
+async def test_get_loans_returns_ids_and_renewal_info(
+    hass: HomeAssistant, setup_card, loan_factory, mock_api_client: MagicMock
+) -> None:
+    """get_loans returns every loan with its id and renewal data, by due date."""
+    entry = await setup_card(
+        [
+            loan_factory("1002", due_offset_days=10, renewable=False),
+            loan_factory("1001", due_offset_days=2),
+        ]
+    )
+    calls_before = mock_api_client.async_get_loans.call_count
+    today = today_warsaw()
+
+    response = await _get_loans(hass, entry.entry_id)
+
+    loans = response["loans"]
+    assert [loan["loan_id"] for loan in loans] == ["1001", "1002"]
+    first = loans[0]
+    assert first["title"] == "Testowa książka"
+    assert first["due_date"] == (today + timedelta(days=2)).isoformat()
+    assert first["days_remaining"] == 2
+    assert first["is_overdue"] is False
+    assert first["renewable"] is True
+    assert first["max_renew_date"] == (today + timedelta(days=32)).isoformat()
+    assert loans[1]["renewable"] is False
+    # Served from the coordinator, the library is not contacted.
+    assert mock_api_client.async_get_loans.call_count == calls_before
+
+
+async def test_get_loans_recomputes_overdue_against_today(
+    hass: HomeAssistant, setup_card, loan_factory
+) -> None:
+    """A loan fetched yesterday as due today is reported as overdue today."""
+    stale = replace(
+        loan_factory("1001", due_offset_days=-1), days_remaining=0, is_overdue=False
+    )
+    entry = await setup_card([stale])
+
+    response = await _get_loans(hass, entry.entry_id)
+
+    assert response["loans"][0]["days_remaining"] == -1
+    assert response["loans"][0]["is_overdue"] is True
+
+
+async def test_get_loans_empty(hass: HomeAssistant, setup_card) -> None:
+    """A card without loans returns an empty list."""
+    entry = await setup_card([])
+
+    assert await _get_loans(hass, entry.entry_id) == {"loans": []}
+
+
+async def test_get_loans_unknown_config_entry(hass: HomeAssistant, setup_card) -> None:
+    """An unknown config entry id is a validation error."""
+    await setup_card([])
+
+    with pytest.raises(ServiceValidationError) as exc_info:
+        await _get_loans(hass, "does-not-exist")
+
+    assert exc_info.value.translation_key == "entry_not_found"

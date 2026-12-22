@@ -46,4 +46,5 @@ PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.CALENDAR]
 
 SERVICE_RENEW_LOAN = "renew_loan"
 SERVICE_RENEW_ALL = "renew_all"
+SERVICE_GET_LOANS = "get_loans"
 ATTR_LOAN_ID = "loan_id"
